@@ -62,6 +62,7 @@ verifie "pas de mot-clé sur « acheter du pain »" '[ "$(echo "$liste" | js "e.
 bash "$BOITE" maj "$id_pain" pas_pour_claude >/dev/null
 bash "$BOITE" maj "$id_sombre,$id_page" fait "Fait : mode sombre ajouté" >/dev/null
 e="$(etat)"
+verifie "note avec accents enregistrée intacte" '[[ "$(echo "$e" | js "e.lignes.map(l=>l[8]).join(\"|\")")" == *"Fait : mode sombre ajouté"* ]]'
 verifie "« acheter du pain » reste dans Google Tasks" '[[ "$(echo "$e" | js "e.taches.map(t=>t.title).join(\"|\")")" == *"acheter du pain"* ]]'
 verifie "la dictée traitée a disparu de Google Tasks" '[[ "$(echo "$e" | js "e.taches.map(t=>t.title).join(\"|\")")" != *"sombre"* ]]'
 verifie "ancienne tâche perso toujours là" '[[ "$(echo "$e" | js "e.taches.map(t=>t.title).join(\"|\")")" == *"Ancienne"* ]]'

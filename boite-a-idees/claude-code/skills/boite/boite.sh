@@ -28,11 +28,23 @@ fi
 
 appel() {
   # appel action [clé=valeur ...]  — GET, les valeurs sont encodées par curl.
+  # Chaque valeur passe par un fichier temporaire : sous Windows, le curl de Git Bash
+  # reçoit ses arguments dans l'ancien encodage Windows et abîmerait les accents ;
+  # un fichier, lui, est lu octet par octet, en UTF-8.
   local action="$1"; shift
   local args=(--data-urlencode "k=$BOITE_CLE" --data-urlencode "action=$action")
-  local kv
-  for kv in "$@"; do args+=(--data-urlencode "$kv"); done
+  local fichiers=() kv nom f code
+  for kv in "$@"; do
+    nom="${kv%%=*}"
+    f="$(mktemp)"
+    printf '%s' "${kv#*=}" > "$f"
+    fichiers+=("$f")
+    args+=(--data-urlencode "$nom@$f")
+  done
   curl -sSL -G --max-time 30 "$BOITE_URL" "${args[@]}"
+  code=$?
+  [ ${#fichiers[@]} -gt 0 ] && rm -f "${fichiers[@]}"
+  return $code
 }
 
 maintenant_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
