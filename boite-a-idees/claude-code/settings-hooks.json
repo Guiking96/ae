@@ -1,0 +1,22 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/skills/boite/boite.sh demarrage",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.claude/skills/boite/boite.sh guetter",
+            "asyncRewake": true,
+            "timeout": 7200
+          }
+        ]
+      }
+    ]
+  }
+}
