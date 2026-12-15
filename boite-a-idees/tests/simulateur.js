@@ -129,6 +129,13 @@ vm.runInContext(fs.readFileSync(path.join(DOSSIER_GAS, 'Code.gs'), 'utf8'), cont
 // --- Serveur HTTP -----------------------------------------------------------
 const port = Number(process.argv[2] || 8787);
 http.createServer((req, res) => {
+  let corps = '';
+  req.on('data', (c) => { corps += c; });
+  req.on('end', () => repondre(req, res, corps));
+}).listen(port, () => console.error('Simulateur Apps Script sur http://localhost:' + port));
+
+function repondre(req, res, corps) {
+  res.setHeader('Access-Control-Allow-Origin', '*'); // comme script.googleusercontent.com
   const url = new URL(req.url, 'http://localhost');
   const parametres = Object.fromEntries(url.searchParams);
   try {
@@ -151,11 +158,13 @@ http.createServer((req, res) => {
       } catch (err) { return res.end(JSON.stringify({ ok: false, erreur: err.message })); }
     }
     // Application web
-    const sortie = contexte.doGet({ parameter: parametres });
+    const sortie = req.method === 'POST'
+      ? contexte.doPost({ parameter: parametres, postData: { contents: corps, type: req.headers['content-type'] || '' } })
+      : contexte.doGet({ parameter: parametres });
     res.setHeader('Content-Type', sortie.mime + '; charset=utf-8');
     res.end(sortie.contenu);
   } catch (err) {
     res.statusCode = 500;
     res.end('ERREUR SIMULATEUR : ' + err.stack);
   }
-}).listen(port, () => console.error('Simulateur Apps Script sur http://localhost:' + port));
+}

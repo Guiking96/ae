@@ -121,8 +121,11 @@ function lireParametres_(e) {
   var p = {};
   var source = (e && e.parameter) || {};
   Object.keys(source).forEach(function (k) { p[k] = source[k]; });
-  if (e && e.postData && e.postData.contents && /json/.test(e.postData.type || '')) {
-    var corps = JSON.parse(e.postData.contents);
+  // Corps JSON, envoyé en application/json ou en text/plain (la page Cloudflare
+  // utilise text/plain : c'est une requête « simple », sans blocage CORS).
+  var contenu = e && e.postData && e.postData.contents;
+  if (contenu && /^\s*\{/.test(contenu)) {
+    var corps = JSON.parse(contenu);
     Object.keys(corps).forEach(function (k) { p[k] = corps[k]; });
   }
   return p;
@@ -156,7 +159,7 @@ function api_(p) {
       return { ok: true, maj: mettreAJour_(ids, p.statut, p.note) };
 
     case 'ajouter':
-      return { ok: true, prompt: ajouterPrompt_(p.texte, p.source || 'api') };
+      return { ok: true, prompt: ajouterPrompt_(p.texte, p.source || 'api', p.cree_le), claude_ouvert: claudeOuvert_() };
 
     case 'recents':
       return { ok: true, prompts: recents_(Number(p.n) || 15), claude_ouvert: claudeOuvert_() };
@@ -185,16 +188,25 @@ function pageEtat(cle) {
 // File d'attente
 // ---------------------------------------------------------------------------
 
-function ajouterPrompt_(texte, source) {
+function ajouterPrompt_(texte, source, creeLe) {
   texte = String(texte || '').trim();
   if (!texte) throw new Error('Le prompt est vide.');
   if (texte.length > 20000) throw new Error('Le prompt est trop long (20 000 caractères maximum).');
 
   return avecVerrou_(function () {
     var maintenant = new Date();
+    // Heure où l'idée a été écrite (envoi différé sans réseau), si elle est plausible.
+    var ecrit = new Date(creeLe || NaN);
+    var ok = !isNaN(ecrit) && ecrit <= maintenant && maintenant - ecrit < 30 * 24 * 3600 * 1000;
+    if (ok) {
+      // Renvoi d'une idée déjà reçue (réponse perdue sur un réseau mobile) : on ne la double pas.
+      var iso = ecrit.toISOString();
+      var deja = lireLignes_().filter(function (l) { return l.cree_le === iso && l.texte === texte; })[0];
+      if (deja) return deja;
+    }
     var ligne = {
       id: nouvelId_(),
-      cree_le: maintenant.toISOString(),
+      cree_le: (ok ? ecrit : maintenant).toISOString(),
       source: source,
       texte: texte,
       // Un prompt envoyé depuis la page est forcément pour Claude.

@@ -24,7 +24,7 @@ ordinateur est éteint.
 |---|---|---|
 | 🔊 Google Home | « Ok Google, **ajoute une tâche** : Claude, ajoute l'export PDF à mon appli » | idées courtes (~10 s, il coupe vite) |
 | 📱 Gemini sur le téléphone | pareil | idées courtes hors de chez toi |
-| 📱 Page « Boîte à idées » | taper ou dicter avec le micro du clavier, puis Envoyer | longs prompts, avec confirmation |
+| 📱 Appli « Idées » | taper ou dicter avec le micro du clavier, puis Envoyer | longs prompts, avec confirmation, même sans réseau |
 
 - Dis bien **« ajoute une tâche »**, pas « rappelle-moi » : un rappel a une heure et déclenche une
   notification Google.
@@ -67,15 +67,28 @@ dis-le-moi, on ajustera la formule.
    (La clé secrète protège tout : sans elle, la page et l'API répondent « Accès refusé ».)
 3. **Déployer** → copie l'**URL de l'application Web** (elle finit par `/exec`).
 
-> Plus tard, pour mettre à jour le code sans changer d'URL : **Déployer → Gérer les déploiements →
-> ✏️ → Version : Nouvelle version → Déployer**.
+> **Mise à jour** (par exemple après le 15/12 : la version pour l'appli Cloudflare) : recolle
+> `Code.gs`, enregistre, puis **Déployer → Gérer les déploiements → ✏️ → Version : Nouvelle version →
+> Déployer**. L'URL ne change pas. (Pas besoin de relancer `installer`.)
 
-### 3. La page sur ton téléphone
+### 3. L'appli sur ton téléphone (Cloudflare Pages)
 
-1. Ouvre dans Chrome : `TON_URL_/exec?k=TA_CLE`.
-2. Menu ⋮ → **Ajouter à l'écran d'accueil**. Tu as maintenant une icône « Boîte à idées ».
+Une vraie petite appli : icône à elle, plein écran, et les idées écrites sans réseau partent toutes
+seules quand la connexion revient.
 
-Ne partage pas ce lien : il contient ta clé.
+1. Sur [dash.cloudflare.com](https://dash.cloudflare.com) : **Workers & Pages** → **Créer** →
+   **Pages** → **Importer des ressources** (« Upload assets »).
+2. Nom du projet : `boite-a-idees` → glisse le **contenu du dossier [`pwa/`](pwa)** → **Déployer**.
+   Ton appli est à l'adresse `https://boite-a-idees.pages.dev` (ou proche).
+   *(En ligne de commande : `npx wrangler pages deploy boite-a-idees/pwa --project-name boite-a-idees`.)*
+3. Ouvre cette adresse dans Chrome sur ton téléphone. Elle te demande ton lien Google : colle
+   `TON_URL_/exec?k=TA_CLE` (il reste sur le téléphone, il n'est pas publié).
+4. Menu ⋮ → **Installer l'application** (ou « Ajouter à l'écran d'accueil »).
+
+Le code publié sur Cloudflare ne contient aucun secret : sans ta clé, la page ne peut rien faire.
+
+> Tu peux toujours ouvrir `TON_URL_/exec?k=TA_CLE` directement : c'est la version de secours,
+> hébergée par Google, moins jolie mais identique.
 
 ### 4. Claude Code sur ton ordinateur
 
@@ -113,6 +126,7 @@ Ou plus simple : ouvre Claude Code dans ce dépôt et demande-lui « installe la
 ## Pour les curieux
 
 - `apps-script/` : la passerelle Google (file d'attente, import Google Tasks, page web, API).
+- `pwa/` : l'appli téléphone installable (Cloudflare Pages), icône comprise.
 - `claude-code/skills/boite/` : le skill `/boite` et `boite.sh` (bash + curl uniquement).
 - `tests/` : un simulateur des services Google et un test de bout en bout
-  (`bash tests/test.sh`, demande Node).
+  (`bash tests/test.sh`, demande Node ; Playwright en plus pour tester l'appli).

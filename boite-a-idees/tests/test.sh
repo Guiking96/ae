@@ -102,9 +102,26 @@ page="$(curl -s "$SIM/exec?k=$CLE")"
 verifie "page servie avec la bonne clé" '[[ "$page" == *"Boîte à idées Claude"* && "$page" == *"$CLE"* ]]'
 r="$(curl -s -G "$SIM/_page" --data-urlencode fn=pageAjouter --data-urlencode "cle=$CLE" --data-urlencode "texte==SOMME(A1:A9)")"
 verifie "texte commençant par = stocké tel quel (pas de formule)" '[ "$(bash "$BOITE" recents 1 | js "e.prompts[0].texte")" = "=SOMME(A1:A9)" ]'
+n_avant="$(etat | js 'e.lignes.length')"
+for _ in 1 2; do curl -s -X POST -H 'Content-Type: text/plain' "$SIM/exec" \
+  --data "{\"k\":\"$CLE\",\"action\":\"ajouter\",\"source\":\"page\",\"texte\":\"Renvoi\",\"cree_le\":\"2026-12-15T10:00:00.000Z\"}" >/dev/null; done
+verifie "envoi en double (réponse perdue) enregistré une seule fois" '[ "$(etat | js "e.lignes.length")" -eq $((n_avant + 1)) ]'
 verifie "statut invalide refusé" '[[ "$(bash "$BOITE" maj x nimporte)" == *"Statut invalide"* ]]'
 verifie "démarrage silencieux si le serveur est injoignable" '[ -z "$(BOITE_URL=http://localhost:9/exec bash "$BOITE" demarrage)" ] && BOITE_URL=http://localhost:9/exec bash "$BOITE" demarrage'
 verifie "démarrage silencieux si non configuré" '[ -z "$(env -u BOITE_URL -u BOITE_CLE bash "$BOITE" demarrage)" ]'
+
+echo "9. Appli téléphone (si Playwright est installé)"
+if node -e "require('playwright')" 2>/dev/null; then
+  kill $PID_SIM 2>/dev/null; wait $PID_SIM 2>/dev/null
+  node "$ICI/simulateur.js" $PORT 2>/dev/null & PID_SIM=$!
+  for _ in $(seq 1 50); do curl -s "$SIM/_etat" >/dev/null 2>&1 && break; sleep 0.1; done
+  sortie="$(node "$ICI/test-appli.js" "$ICI/../pwa" "$(mktemp -u).png")"
+  echo "$sortie"
+  echo "$sortie" | grep -q "❌" && echecs=$((echecs + 1))
+  [ "$(curl -s "$SIM/_etat" | js 'e.lignes.filter(l=>l[3].includes("métro")).length')" = "1" ] && ok "idée hors ligne enregistrée une seule fois" || ko "idée hors ligne en double"
+else
+  echo "  (Playwright absent : test sauté)"
+fi
 
 echo
 if [ $echecs -eq 0 ]; then echo "Tous les tests passent."; else echo "$echecs test(s) en échec."; exit 1; fi
